@@ -14,11 +14,11 @@ CA.items = (function () {
       const ex = lesson.exercises[idx];
       const it = {
         ref: "L:" + lesson.id + ":" + idx,
-        kind: ex.t,
-        skill: ex.t === "listen" || ex.t === "dict" ? "listening" : lesson.skill,
-        q: ex.q, audio: ex.audio, fr: ex.fr, explain: ex.e, source: lesson.title
+        kind: ex.t === "read" ? "reading" : ex.t,
+        skill: ex.t === "listen" || ex.t === "dict" ? "listening" : ex.t === "read" ? "reading" : lesson.skill,
+        q: ex.q, audio: ex.audio, fr: ex.fr, text: ex.text, explain: ex.e, source: lesson.title
       };
-      if (ex.t === "mcq" || ex.t === "listen") Object.assign(it, mcqOptions(ex.o));
+      if (ex.t === "mcq" || ex.t === "listen" || ex.t === "read") Object.assign(it, mcqOptions(ex.o));
       if (ex.t === "fill" || ex.t === "dict") it.answers = ex.a;
       if (ex.t === "order") it.answer = ex.a;
       return it;

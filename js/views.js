@@ -461,7 +461,7 @@ window.CA = window.CA || {};
     const nl = S.nextLesson();
     const exam = S.state.exams[lvl];
     if (nl) tasks.push({ icon: "book", cta: (S.state.lessons[nl.id] ? "Reprendre : " : "Commencer : ") + nl.title, title: "Leçon : " + nl.title, sub: nl.minutes + " min · niveau " + nl.level, href: "#/lesson/" + nl.id, done: d.lessons > 0 });
-    else if (!(exam && exam.passed)) tasks.push({ icon: "trophy", cta: "Passer l'examen " + lvl, title: "Examen de fin de niveau " + lvl, sub: CA.plan.can("exams") ? "12 questions · " + CA.EXAM_PASS + " % pour valider" : "Avec Premium : passez au niveau supérieur", href: CA.plan.can("exams") ? "#/exam/" + lvl : "#/plans", done: false });
+    else if (!(exam && exam.passed)) tasks.push({ icon: "trophy", cta: "Passer l'examen " + lvl, title: "Examen de fin de niveau " + lvl, sub: CA.plan.can("exams") ? (S.examReady(lvl) ? CA.EXAM_SIZE + " questions · " + CA.EXAM_PASS + " % et " + CA.EXAM_SKILL_MIN + " % par compétence" : "Conditions à remplir avant de vous présenter") : "Avec Premium : passez au niveau supérieur", href: CA.plan.can("exams") ? "#/exam/" + lvl : "#/plans", done: false });
     else tasks.push({ icon: "zap", cta: "Lancer un quiz express", title: "Quiz express", sub: "10 questions de révision", href: "#/practice/quiz", done: d.practice.includes("quiz") });
     const due = S.dueCards().length, nw = Math.min(S.newQuotaLeft(), S.newCardsAvailable().length);
     tasks.push({ icon: "cards", cta: "Réviser mon vocabulaire", title: due + nw > 0 ? "Vocabulaire : " + (due + nw) + " cartes" : "Vocabulaire à jour", sub: due + " à réviser · " + nw + " nouvelles", href: "#/cards/today", done: due + nw === 0 });
@@ -614,7 +614,7 @@ window.CA = window.CA || {};
           const lock = !CA.plan.can("exams");
           h += '<a class="exam-row' + (ex && ex.passed ? " passed" : "") + '" href="' + (lock ? "#/plans" : "#/exam/" + lv) + '">' + I("trophy") +
             "<span class=\"grow\"><b>Examen de fin de niveau " + lv + "</b><small>" +
-            (ex && ex.passed ? "Validé · meilleur score " + ex.best + " %" : lock ? "Disponible avec Premium : passez au niveau supérieur" : ready ? "Prêt ! " + CA.EXAM_PASS + " % pour débloquer le niveau suivant" : "Recommandé après les 4 leçons · accessible dès maintenant") +
+            (ex && ex.passed ? "Validé · meilleur score " + ex.best + " %" : lock ? "Disponible avec Premium : passez au niveau supérieur" : ready ? "Prêt ! " + CA.EXAM_SIZE + " questions · " + CA.EXAM_PASS + " % pour débloquer le niveau suivant" : (function () { const x = S.examStatus(lv); return x.waitUntil && x.prepared ? "Nouvelle tentative possible " + whenText(x.waitUntil) : "Verrouillé · leçons " + x.lessonsDone + "/" + x.lessonsTotal + " · vocabulaire " + x.vocabDone + "/" + x.vocabNeed; })()) +
             "</small></span>" + (lock ? planTag("premium") : I("right", "chev")) + "</a>";
         } else {
           h += '<p class="muted small lock-msg">' + I("lock") + " Validez l'examen " + CA.LEVELS[CA.LEVELS.indexOf(lv) - 1] + " pour débloquer ce niveau.</p>";
@@ -756,43 +756,96 @@ window.CA = window.CA || {};
     setTimeout(() => box.remove(), 3200);
   }
 
+  /* Heure de fin d'attente lisible : « demain à 14:05 ». */
+  function whenText(iso) {
+    const d = new Date(iso), now = new Date();
+    const tm = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const sameDay = d.toDateString() === now.toDateString();
+    const tomorrow = new Date(now.getTime() + 864e5).toDateString() === d.toDateString();
+    return (sameDay ? "aujourd'hui" : tomorrow ? "demain" : "le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })) + " à " + tm;
+  }
+
+  function examChecklist(level) {
+    const st = S.examStatus(level);
+    const row = (ok, title, sub, href, cta) => '<div class="req-row' + (ok ? " ok" : "") + '"><span class="req-ic">' + I(ok ? "check" : "lock") + '</span><div class="grow"><b>' + title + "</b><small>" + sub + "</small></div>" +
+      (!ok && href ? '<a class="btn small ghost" href="' + href + '">' + cta + "</a>" : "") + "</div>";
+    const next = S.lessonsOf(level).find(l => !S.isValidated(l.id));
+    return '<div class="req-list">' +
+      row(st.lessonsDone === st.lessonsTotal, "Leçons du niveau validées : " + st.lessonsDone + "/" + st.lessonsTotal, "Chaque leçon doit être réussie à " + CA.MASTERY + " % ou plus.", next ? "#/lesson/" + next.id : null, "Continuer") +
+      row(st.vocabDone >= st.vocabNeed, "Vocabulaire " + level + " retenu : " + st.vocabDone + "/" + st.vocabNeed + " mots", "Un mot est retenu après deux révisions réussies, à des jours différents.", "#/vocab", "Réviser") +
+      (st.waitUntil ? row(false, "Délai après un échec", "Prenez le temps de retravailler vos erreurs. Nouvelle tentative possible " + whenText(st.waitUntil) + ".", "#/practice/errors", "Mes erreurs") : "") +
+      "</div>";
+  }
+
   /* ================= Examen de fin de niveau ================= */
   V.exam = function (root, level) {
     if (!S.isUnlocked(level)) return go("#/path");
     if (!CA.plan.can("exams")) return V.upsell(root, "exams");
     const ex = S.state.exams[level];
-    const ready = S.examReady(level);
+    const st = S.examStatus(level);
+    const last = ex && ex.last && ex.last.skills;
+    const canStart = st.ready || (ex && ex.passed);
     root.innerHTML = '<div class="page narrow">' + '<a class="back" href="#/path">' + I("left") + " Parcours</a>" +
       '<div class="card center-text exam-intro">' + '<div class="big-icon">' + I("trophy") + "</div>" +
       "<h1>Examen de fin de niveau " + level + "</h1>" +
-      '<p class="sub">12 questions sur l\'ensemble du niveau, sans correction pendant l\'épreuve. Obtenez ' + CA.EXAM_PASS + " % ou plus pour valider " + level +
-      (level === S.state.level && level !== "C1" ? " et débloquer " + CA.LEVELS[CA.LEVELS.indexOf(level) + 1] : "") + ".</p>" +
+      '<p class="sub">' + CA.EXAM_SIZE + " questions sur les 4 compétences (grammaire, vocabulaire, lecture, écoute), sans correction pendant l'épreuve et avec 2 écoutes maximum par audio.</p>" +
+      '<div class="exam-rules"><div><b>' + CA.EXAM_PASS + ' %</b><span>score global minimum</span></div><div><b>' + CA.EXAM_SKILL_MIN + ' %</b><span>minimum dans chaque compétence</span></div><div><b>' + CA.EXAM_RETRY_HOURS + " h</b><span>d'attente après un échec</span></div></div>" +
       (ex ? '<p class="muted">Tentatives : ' + ex.attempts + " · meilleur score : " + ex.best + " %" + (ex.passed ? " · validé" : "") + "</p>" : "") +
-      (!ready ? '<div class="callout warn">' + I("alert") + " Vous n'avez pas encore validé toutes les leçons de ce niveau. Vous pouvez tenter l'examen si vous pensez déjà maîtriser le contenu.</div>" : "") +
-      '<a class="btn primary lg" href="#/exam/' + level + '/run">Commencer l\'examen ' + I("right") + "</a></div></div>";
+      (last && !ex.passed ? '<div class="skill-scores">' + Object.keys(CA.SKILLS).filter(k => last[k] !== undefined).map(k => '<span class="' + (last[k] >= CA.EXAM_SKILL_MIN ? "ok" : "ko") + '">' + CA.SKILLS[k] + " : " + last[k] + " %</span>").join("") + "</div>" : "") +
+      "</div>" +
+      (ex && ex.passed ? "" : '<h2 class="section-title">Conditions pour se présenter</h2>' + examChecklist(level)) +
+      '<div class="sticky-cta">' + (canStart
+        ? '<a class="btn primary lg block" href="#/exam/' + level + '/run">' + (ex && ex.passed ? "Repasser l'examen" : "Commencer l'examen") + " " + I("right") + "</a>"
+        : '<button class="btn primary lg block" disabled>' + I("lock") + (st.waitUntil && st.prepared ? " Disponible " + whenText(st.waitUntil) : " Complétez les conditions ci-dessus") + "</button>") +
+      "</div></div>";
   };
+
+  /* Construit un examen équilibré : grammaire, vocabulaire, lecture et écoute du niveau. */
+  function buildExam(level) {
+    const all = [];
+    S.lessonsOf(level).forEach(l => l.exercises.forEach((_, k) => all.push(CA.items.fromLesson(l, k))));
+    const bank = CA.PLACEMENT[level];
+    ["grammar", "vocab", "listening"].forEach(sk => bank[sk].forEach((_, k) => all.push(CA.items.fromPlacement(level, sk, k))));
+    bank.reading.forEach((r, k) => r.questions.forEach((_, qi) => all.push(CA.items.fromPlacement(level, "reading", k, qi))));
+    CA.READINGS.forEach((r, ri) => { if (r.level === level) r.questions.forEach((_, qi) => all.push(CA.items.fromReading(ri, qi))); });
+    CA.DECKS.filter(d => d.level === level).forEach(d => d.words.forEach((_, i) => { if (Math.random() < 0.25) all.push(CA.items.fromCard(d.id + ":" + i, Math.random() < 0.5)); }));
+    const quota = { grammar: 12, vocab: 6, reading: 6, listening: 6 };
+    let picked = [];
+    Object.keys(quota).forEach(sk => {
+      const pool = all.filter(it => it.skill === sk);
+      picked = picked.concat(U.pick(pool, Math.min(quota[sk], pool.length)));
+    });
+    if (picked.length < CA.EXAM_SIZE) picked = picked.concat(U.pick(all.filter(it => !picked.includes(it)), CA.EXAM_SIZE - picked.length));
+    return U.shuffle(picked).slice(0, CA.EXAM_SIZE);
+  }
 
   V.examRun = function (root, level) {
     if (!S.isUnlocked(level)) return go("#/path");
     if (!CA.plan.can("exams")) return V.upsell(root, "exams");
-    const pool = [];
-    S.lessonsOf(level).forEach(l => l.exercises.forEach((_, k) => pool.push(CA.items.fromLesson(l, k))));
-    const bank = CA.PLACEMENT[level];
-    const place = U.pick(bank.grammar.map((_, k) => k), 2).map(k => CA.items.fromPlacement(level, "grammar", k))
-      .concat(U.pick(bank.vocab.map((_, k) => k), 2).map(k => CA.items.fromPlacement(level, "vocab", k)));
-    const items = U.shuffle(U.pick(pool, 8).concat(place));
+    const exPrev = S.state.exams[level];
+    if (!S.examReady(level) && !(exPrev && exPrev.passed)) return go("#/exam/" + level);
+    const items = buildExam(level);
     session(root, items, {
-      mode: "test", allowSkip: true, quitTo: "#/exam/" + level,
+      mode: "test", allowSkip: true, maxPlays: 2, quitTo: "#/exam/" + level,
       onDone: (res, xp) => {
         const score = U.pct(res.filter(r => r.ok).length, res.length);
-        const out = S.passExam(level, score);
+        const skills = {};
+        Object.keys(CA.SKILLS).forEach(k => {
+          const r = res.filter(x => x.item.skill === k);
+          if (r.length) skills[k] = U.pct(r.filter(x => x.ok).length, r.length);
+        });
+        const out = S.passExam(level, score, skills);
         const nl = S.state.level;
+        const detail = Object.keys(skills).map(k => CA.SKILLS[k] + " " + skills[k] + " %").join(" · ");
+        const why = out.passed ? "" :
+          (score < CA.EXAM_PASS ? "Il faut " + CA.EXAM_PASS + " % au total." : "Score global atteint, mais il faut " + CA.EXAM_SKILL_MIN + " % minimum en " + out.weak.map(k => CA.SKILLS[k].toLowerCase()).join(" et ") + ".") +
+          " Retravaillez vos erreurs : nouvelle tentative possible dans " + CA.EXAM_RETRY_HOURS + " h.";
         results(root, {
           score, res, xp: xp(),
           title: out.passed ? (out.promoted ? "Niveau " + level + " validé !" : "Examen réussi !") : "Pas encore validé",
-          sub: out.passed
+          sub: (out.passed
             ? (out.promoted ? "Félicitations ! Le parcours " + nl + " · " + CA.LEVEL_INFO[nl].name + " est maintenant débloqué." : S.state.completedC1 ? "Vous avez terminé tout le parcours. Repassez le test de positionnement pour mesurer votre progression." : "Bravo, vous maîtrisez ce niveau.")
-            : "Il faut " + CA.EXAM_PASS + " %. Retravaillez les erreurs ci-dessous puis retentez votre chance.",
+            : why) + "<br><small>" + detail + "</small>",
           primary: out.passed ? { label: out.promoted ? "Découvrir " + nl : "Continuer", href: "#/path" } : { label: "Retravailler mes erreurs", href: "#/practice/errors" },
           secondary: out.passed ? { label: "Accueil", href: "#/home" } : { label: "Retour au parcours", href: "#/path" },
           celebrate: out.passed

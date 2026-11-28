@@ -234,8 +234,12 @@ CA.GOALS = {
   exam: { label: "Examen", icon: "trophy", desc: "TOEIC, IELTS, Cambridge..." },
   conversation: { label: "Conversation", icon: "chat", desc: "Parler avec aisance au quotidien" }
 };
-CA.MASTERY = 70;          // % requis pour valider une leçon
-CA.EXAM_PASS = 75;        // % requis à l'examen de fin de niveau
+CA.MASTERY = 80;          // % requis pour valider une leçon
+CA.EXAM_PASS = 80;        // % requis à l'examen de fin de niveau (score global)
+CA.EXAM_SKILL_MIN = 60;   // % minimum dans CHAQUE compétence de l'examen
+CA.EXAM_SIZE = 30;        // nombre de questions de l'examen
+CA.EXAM_RETRY_HOURS = 24; // délai avant de repasser un examen échoué
+CA.EXAM_VOCAB_MIN = 30;   // mots du niveau à avoir retenus avant l'examen
 CA.SRS_DAYS = [0, 1, 3, 7, 14, 30];
 
 CA.store = (function () {
@@ -413,16 +417,30 @@ CA.store = (function () {
       if (CA.program) { const n = CA.program.sequence().find(i => !i.done && i.type === "lesson"); return n ? n.lesson : null; }
       return this.lessonsOf(this.state.level).find(l => !this.isValidated(l.id)) || null;
     },
-    examReady(level) {
+    /* Conditions d'accès à l'examen : toutes les leçons validées, vocabulaire du niveau retenu, délai après un échec. */
+    examStatus(level) {
       level = level || this.state.level;
-      return this.lessonsOf(level).every(l => this.isValidated(l.id));
+      const ls = this.lessonsOf(level);
+      const lessonsDone = ls.filter(l => this.isValidated(l.id)).length;
+      const ids = [];
+      CA.DECKS.filter(d => d.level === level).forEach(d => d.words.forEach((_, i) => ids.push(d.id + ":" + i)));
+      const vocabNeed = Math.min(CA.EXAM_VOCAB_MIN, ids.length);
+      const vocabDone = Math.min(vocabNeed, ids.filter(id => this.state.vocab[id] && this.state.vocab[id].box >= 2).length);
+      const ex = this.state.exams[level];
+      const waitUntil = ex && !ex.passed && ex.retryAt && new Date(ex.retryAt).getTime() > Date.now() ? ex.retryAt : null;
+      const prepared = lessonsDone === ls.length && vocabDone >= vocabNeed;
+      return { lessonsDone, lessonsTotal: ls.length, vocabDone, vocabNeed, waitUntil, prepared, ready: prepared && !waitUntil };
     },
-    passExam(level, score) {
+    examReady(level) { return this.examStatus(level).ready; },
+    passExam(level, score, skills) {
       const ex = this.state.exams[level] || { attempts: 0, best: 0 };
       ex.attempts++;
       ex.best = Math.max(ex.best, score);
       ex.date = new Date().toISOString();
-      const passed = score >= CA.EXAM_PASS;
+      const weak = Object.keys(skills || {}).filter(k => skills[k] < CA.EXAM_SKILL_MIN);
+      const passed = score >= CA.EXAM_PASS && !weak.length;
+      ex.last = { score, skills: skills || {}, date: ex.date };
+      if (!passed) ex.retryAt = new Date(Date.now() + CA.EXAM_RETRY_HOURS * 36e5).toISOString();
       let promoted = false;
       if (passed) {
         ex.passed = true;
@@ -435,7 +453,7 @@ CA.store = (function () {
       }
       this.state.exams[level] = ex;
       this.save();
-      return { passed, promoted };
+      return { passed, promoted, weak };
     },
 
     /* --- Test de positionnement --- */

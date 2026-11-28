@@ -7,7 +7,8 @@ Application web progressive (PWA) pour apprendre l'anglais rapidement, conçue p
 - **Test de positionnement obligatoire et adaptatif** (CECR A1 → C1) : 8 questions par palier (grammaire, vocabulaire, lecture, écoute), la difficulté monte tant que vous réussissez (6/8 requis). Pas de correction pendant le test, 2 écoutes maximum, bouton « Je ne sais pas » pour éviter les réponses au hasard. Résultat : niveau, indice de maîtrise sur 100, score par compétence, point fort et point faible.
 - **Programme personnalisé** : chaque question du test est reliée à une leçon. Les points manqués passent en priorité (même s'ils relèvent d'un niveau inférieur), puis viennent le reste du niveau et l'examen. Une feuille de route sur 4 semaines est construite selon l'objectif et le temps disponible par jour.
 - **3 formules** : essai gratuit de 14 jours (fonctions de base), Premium à 5 €/mois et Gold à 10 €/mois. Activation par **code signé** vendu sur Chariow (Mobile Money et carte), avec bannière de fin d'essai et écran d'abonnement à l'expiration.
-- **Parcours de 20 leçons** (4 par niveau) : explications pratiques en français, encadré « Piège pour francophones », exemples audio, 142 exercices (QCM, texte à trous, remise en ordre, écoute, dictée). Validation à 70 %, puis **examen de fin de niveau** (75 %) pour débloquer le niveau suivant.
+- **Parcours de 50 leçons** (10 par niveau, de A1 à C1) : explications pratiques en français, encadré « Piège pour francophones », exemples audio, 582 exercices (QCM, texte à trous, remise en ordre, écoute, dictée, lecture de textes). Validation d'une leçon à 80 %.
+- **Examen de fin de niveau exigeant** : accessible seulement quand les 10 leçons du niveau sont validées et 30 mots du niveau retenus ; 30 questions sur les 4 compétences, 80 % au total **et** 60 % minimum dans chaque compétence, 2 écoutes maximum par audio, 24 h d'attente après un échec. Les seuils se règlent en haut de `js/core.js` (`CA.MASTERY`, `CA.EXAM_*`).
 - **Vocabulaire illustré en révision espacée** : 22 paquets, 402 mots et expressions avec icônes (4 paquets inclus dans l'essai).
 - **Entraînement** : carnet d'erreurs, quiz express, écoute et dictée, lecture guidée, prononciation (reconnaissance vocale sur Chrome et Edge), séance ciblée sur le point faible.
 - **Indicateurs (KPI)** : objectif XP du jour, série de jours, précision, leçons validées, mots maîtrisés, temps d'étude, activité sur 14 jours, compétences, historique des tests.
@@ -101,7 +102,8 @@ Tout le contenu se trouve dans `js/data/`, en objets JavaScript faciles à édit
 
 | Fichier | Contenu |
 |---|---|
-| `lessons.js` | Leçons (théorie, piège, exemples, exercices). La première option d'un QCM est toujours la bonne réponse : elles sont mélangées à l'affichage. |
+| `lessons.js`, `lessons-a1.js` … `lessons-c1.js` | Leçons (théorie, piège, exemples, exercices). La première option d'un QCM est toujours la bonne réponse : elles sont mélangées à l'affichage. Type `read` : court texte + question. |
+| `curriculum.js` | Ordre pédagogique des 10 leçons de chaque niveau et exercices ajoutés aux leçons d'origine. |
 | `placement.js` | Banque de questions du test de niveau |
 | `vocab.js` | Paquets de vocabulaire `[anglais, français, exemple]` |
 | `readings.js` | Textes de compréhension écrite |

@@ -1,6 +1,6 @@
 /* Service worker : met l'application en cache pour un fonctionnement hors ligne.
    Pensez à incrémenter VERSION à chaque mise en ligne d'une nouvelle version. */
-const VERSION = "cap-anglais-v5";
+const VERSION = "cap-anglais-v6";
 const FILES = [
   "./",
   "./index.html",
@@ -9,6 +9,12 @@ const FILES = [
   "./js/config.js",
   "./js/data/placement.js",
   "./js/data/lessons.js",
+  "./js/data/lessons-a1.js",
+  "./js/data/lessons-a2.js",
+  "./js/data/lessons-b1.js",
+  "./js/data/lessons-b2.js",
+  "./js/data/lessons-c1.js",
+  "./js/data/curriculum.js",
   "./js/data/vocab.js",
   "./js/data/readings.js",
   "./js/data/tips.js",
