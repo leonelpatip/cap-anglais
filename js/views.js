@@ -808,7 +808,7 @@ window.CA = window.CA || {};
     ["grammar", "vocab", "listening"].forEach(sk => bank[sk].forEach((_, k) => all.push(CA.items.fromPlacement(level, sk, k))));
     bank.reading.forEach((r, k) => r.questions.forEach((_, qi) => all.push(CA.items.fromPlacement(level, "reading", k, qi))));
     CA.READINGS.forEach((r, ri) => { if (r.level === level) r.questions.forEach((_, qi) => all.push(CA.items.fromReading(ri, qi))); });
-    CA.DECKS.filter(d => d.level === level).forEach(d => d.words.forEach((_, i) => { if (Math.random() < 0.25) all.push(CA.items.fromCard(d.id + ":" + i, Math.random() < 0.5)); }));
+    CA.DECKS.filter(d => d.level === level).forEach(d => d.words.forEach((_, i) => { if (Math.random() < 0.25) all.push(CA.items.fromCardContext(d.id + ":" + i) || CA.items.fromCard(d.id + ":" + i, Math.random() < 0.5)); }));
     const quota = { grammar: 12, vocab: 6, reading: 6, listening: 6 };
     let picked = [];
     Object.keys(quota).forEach(sk => {
@@ -868,13 +868,17 @@ window.CA = window.CA || {};
       '<div><b>' + (total - vs.seen) + '</b><span>À découvrir</span></div></div>' +
       '<a class="btn primary lg" href="#/cards/today"' + (due + nw ? "" : ' aria-disabled="true"') + ">" + I("cards") + " " +
       (due + nw ? "Réviser maintenant · " + due + " + " + nw + " nouv." : "Tout est à jour pour aujourd'hui") + "</a></div>" +
-      '<h2 class="section-title">' + CA.DECKS.length + ' paquets illustrés · ' + total + ' mots</h2><div class="deck-grid">' +
+      phrasesBanner() +
+      '<h2 class="section-title">' + CA.DECKS.length + ' paquets illustrés · ' + total + ' mots</h2>' +
+      '<p class="muted small deck-help">' + I("chat") + " Chaque mot est accompagné d'une phrase d'exemple. Le bouton <b>Quiz</b> mélange le sens des mots et des phrases à compléter en contexte.</p>" +
+      '<div class="deck-filter" role="tablist">' + ["Tous"].concat(CA.LEVELS).map(l => '<button class="chip' + (l === "Tous" ? " on" : "") + '" data-lvl="' + l + '">' + l + "</button>").join("") + "</div>" +
+      '<div class="deck-grid">' +
       CA.DECKS.slice().sort((a, b) => (!a.free && !CA.plan.can("allDecks")) - (!b.free && !CA.plan.can("allDecks"))).map(d => {
         const locked = !d.free && !CA.plan.can("allDecks");
         const s = S.vocabStats(d.id);
         const p = U.pct(s.mastered, d.words.length), seenP = U.pct(s.seen, d.words.length);
         const ddue = S.dueCards().filter(id => id.startsWith(d.id + ":")).length;
-        return '<div class="card deck' + (locked ? " locked-card" : "") + '">' +
+        return '<div class="card deck' + (locked ? " locked-card" : "") + '" data-level="' + d.level + '">' +
           '<div class="deck-top"><span class="deck-emoji">' + d.emoji + "</span>" + (locked ? planTag("premium") : rec.includes(d.id) ? '<span class="pill">Conseillé</span>' : d.free ? '<span class="pill soft">Inclus dans l\'essai</span>' : "") + CA.ui.levelBadge(d.level) + "</div>" +
           "<h3>" + d.title + "</h3><p class=\"muted small\">" + d.desc + "</p>" +
           '<div class="word-peek">' + d.words.slice(0, 5).map(w => '<span title="' + esc(w[0]) + '">' + w[3] + "</span>").join("") + "</div>" +
@@ -884,6 +888,84 @@ window.CA = window.CA || {};
             : '<div class="row gap"><a class="btn small primary grow" href="#/cards/' + d.id + '">Apprendre</a>' +
               '<a class="btn small ghost" href="#/practice/deck-' + d.id + '">Quiz</a></div></div>');
       }).join("") + "</div></div>";
+    root.querySelectorAll("[data-lvl]").forEach(b => b.addEventListener("click", () => {
+      root.querySelectorAll("[data-lvl]").forEach(x => x.classList.toggle("on", x === b));
+      root.querySelectorAll(".deck[data-level]").forEach(c => { c.style.display = b.dataset.lvl === "Tous" || c.dataset.level === b.dataset.lvl ? "" : "none"; });
+    }));
+  };
+
+  /* ================= Phrases utiles ================= */
+  function phrasesStats() {
+    const n = CA.PHRASEBOOK.reduce((s, p) => s + p.phrases.length, 0);
+    return { sets: CA.PHRASEBOOK.length, n };
+  }
+  function phrasesBanner() {
+    const st = phrasesStats();
+    return '<a class="card phrases-banner" href="#/phrases"><span class="pb-emoji" aria-hidden="true">💬</span><div class="grow"><div class="eyebrow">Nouveau</div><h3>Phrases utiles du quotidien</h3>' +
+      '<p class="muted small">' + st.n + " phrases toutes faites dans " + st.sets + " situations : marché, médecin, téléphone, travail, voyage…</p></div>" + I("right", "chev") + "</a>";
+  }
+  function phraseLocked(set) { return !set.free && !CA.plan.can("allDecks"); }
+
+  V.phrases = function (root) {
+    const best = S.state.phrases || {};
+    const st = phrasesStats();
+    const list = CA.PHRASEBOOK.slice().sort((a, b) => phraseLocked(a) - phraseLocked(b));
+    root.innerHTML = '<div class="page">' + pageHead("Phrases utiles", st.n + " phrases prêtes à l'emploi, classées par situation. Écoutez, répétez, puis entraînez-vous.", "#/vocab") +
+      '<div class="deck-grid">' + list.map(p => {
+        const locked = phraseLocked(p);
+        const b = best[p.id];
+        return '<a class="card deck phrase-set' + (locked ? " locked-card" : "") + '" href="' + (locked ? "#/plans" : "#/phrases/" + p.id) + '">' +
+          '<div class="deck-top"><span class="deck-emoji">' + p.emoji + "</span>" + (locked ? planTag("premium") : p.free ? '<span class="pill soft">Inclus dans l\'essai</span>' : "") + CA.ui.levelBadge(p.level) + "</div>" +
+          "<h3>" + esc(p.title) + "</h3>" +
+          '<p class="muted small">« ' + esc(p.phrases[0][0]) + " »</p>" +
+          '<div class="meter"><span style="width:' + (b || 0) + '%"></span></div>' +
+          '<p class="small muted">' + p.phrases.length + " phrases" + (b !== undefined ? " · meilleur score " + b + " %" : "") + "</p></a>";
+      }).join("") + "</div></div>";
+  };
+
+  V.phraseSet = function (root, id) {
+    const set = CA.PHRASEBOOK.find(p => p.id === id);
+    if (!set) return go("#/phrases");
+    if (phraseLocked(set)) return V.upsell(root, "allDecks");
+    const sr = CA.recognition.supported();
+    root.innerHTML = '<div class="page narrow">' + pageHead(set.emoji + " " + set.title, set.phrases.length + " phrases · niveau " + set.level + ". Touchez une phrase pour l'écouter, ou un mot pour l'entendre seul.", "#/phrases") +
+      '<div class="card examples">' + set.phrases.map(ph =>
+        '<div class="example"><div class="ex-txt"><b class="say-words">' + CA.words(ph[0]) + "</b><span>" + esc(ph[1]) + "</span></div>" +
+        '<div class="ex-act"><button class="icon-btn soft" data-say="' + esc(ph[0]) + '" aria-label="Écouter">' + I("volume") + "</button>" +
+        (sr ? '<button class="icon-btn soft" data-repeat="' + esc(ph[0]) + '" aria-label="Prononcer">' + I("mic") + "</button>" : "") + "</div></div>").join("") +
+      "</div>" +
+      '<p class="fine">' + I("mic") + " Astuce : écoutez chaque phrase, mettez sur pause et répétez-la à voix haute avant de passer à la suivante.</p>" +
+      '<div class="sticky-cta"><a class="btn primary lg block" href="#/phrases/' + set.id + '/practice">S\'entraîner sur ces phrases ' + I("right") + "</a></div></div>";
+  };
+
+  V.phrasePractice = function (root, id) {
+    const set = CA.PHRASEBOOK.find(p => p.id === id);
+    if (!set) return go("#/phrases");
+    if (phraseLocked(set)) return V.upsell(root, "allDecks");
+    const idx = U.shuffle(set.phrases.map((_, k) => k)).slice(0, 10);
+    const modes = ["listen", "reverse", "order", "meaning", "listen", "order", "reverse", "listen", "meaning", "order"];
+    const items = idx.map((k, n) => {
+      let m = modes[n % modes.length];
+      if (m === "order" && set.phrases[k][0].split(/\s+/).length > 9) m = "reverse";
+      if (m === "order" && set.phrases[k][0].split(/\s+/).length < 3) m = "listen";
+      return CA.items.fromPhrase(set.id, k, m);
+    });
+    session(root, items, {
+      practice: "vocab", quitTo: "#/phrases/" + id,
+      onDone: (res, xp) => {
+        const score = U.pct(res.filter(r => r.ok).length, res.length);
+        S.state.phrases = S.state.phrases || {};
+        S.state.phrases[id] = Math.max(S.state.phrases[id] || 0, score);
+        S.save();
+        results(root, {
+          score, res, xp: xp(), title: set.title,
+          sub: score >= 80 ? "Ces phrases sont acquises. Utilisez-les dès aujourd'hui !" : "Réécoutez les phrases puis recommencez : la répétition fixe les automatismes.",
+          primary: { label: "Recommencer", href: "#/phrases/" + id + "/practice?r=" + Date.now() },
+          secondary: { label: "Revoir les phrases", href: "#/phrases/" + id },
+          celebrate: score === 100
+        });
+      }
+    });
   };
 
   V.cards = function (root, deck) {
@@ -1014,7 +1096,7 @@ window.CA = window.CA || {};
         src.forEach(d => d.words.forEach((_, k) => ids.push(d.id + ":" + k)));
         ids = Array.from(new Set(ids));
       }
-      return U.pick(ids, 10).map(id => CA.items.fromCard(id, Math.random() < 0.4));
+      return U.pick(ids, 10).map(id => (Math.random() < 0.55 && CA.items.fromCardContext(id)) || CA.items.fromCard(id, Math.random() < 0.4));
     };
     const reading = () => {
       const avail = CA.READINGS.map((r, k) => k).filter(k => CA.LEVELS.indexOf(CA.READINGS[k].level) <= li);

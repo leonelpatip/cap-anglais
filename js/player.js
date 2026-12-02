@@ -54,9 +54,48 @@ CA.items = (function () {
       else { it.q = "Que signifie « " + c.en + " » ?"; Object.assign(it, mcqOptions([c.fr].concat(others.map(w => w[1])))); }
       return it;
     },
+    /* Mot en contexte : la phrase d'exemple avec le mot masqué, à retrouver parmi les mots du même paquet. */
+    fromCardContext(cardId) {
+      const c = CA.store.card(cardId);
+      const deck = CA.DECKS.find(d => d.id === c.deck);
+      const core = api.coreWord(c.en);
+      const m = api.findWord(c.ex, core);
+      if (!m) return null;
+      const others = U.shuffle(deck.words.map(w => api.coreWord(w[0])).filter(x => x && x.toLowerCase() !== core.toLowerCase() && !c.ex.toLowerCase().includes(x.toLowerCase())));
+      const distract = Array.from(new Set(others)).slice(0, 3);
+      if (distract.length < 3) return null;
+      const q = c.ex.slice(0, m.index) + "___" + c.ex.slice(m.index + m.text.length);
+      return Object.assign({
+        ref: "V:" + cardId + ":c", kind: "mcq", skill: "vocab", context: true,
+        q: q, explain: "« " + c.en + " » = " + c.fr + ". Phrase complète : " + c.ex, say: c.ex, source: deck.title, emoji: c.emoji
+      }, mcqOptions([m.text].concat(distract)));
+    },
+    /* Mot « nu » d'une entrée : sans to / a / an / the. */
+    coreWord(en) { return String(en).replace(/^(to|a|an|the)\s+/i, "").trim(); },
+    /* Cherche le mot (insensible à la casse, mot entier) dans la phrase. */
+    findWord(sentence, word) {
+      if (!word || word.length < 2) return null;
+      const esc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp("(^|[^A-Za-z'])(" + esc + ")(?![A-Za-z])", "i");
+      const r = re.exec(sentence);
+      return r ? { index: r.index + r[1].length, text: r[2] } : null;
+    },
+    /* Phrases utiles. mode : listen (écoute → sens), meaning (anglais → français), reverse (français → anglais), order (remettre dans l'ordre). */
+    fromPhrase(setId, idx, mode) {
+      const set = CA.PHRASEBOOK.find(s => s.id === setId);
+      const ph = set.phrases[idx];
+      const others = U.shuffle(set.phrases.filter((_, k) => k !== idx));
+      const base = { ref: "F:" + setId + ":" + idx + ":" + mode, skill: mode === "listen" ? "listening" : "vocab", source: set.title, explain: "« " + ph[0] + " » = " + ph[1], say: ph[0] };
+      if (mode === "order") return Object.assign(base, { kind: "order", fr: ph[1], answer: ph[0].replace(/[.,!?…]/g, "").replace(/\s+/g, " ").trim() });
+      if (mode === "listen") return Object.assign(base, { kind: "listen", audio: ph[0], q: "Que signifie cette phrase ?" }, mcqOptions([ph[1]].concat(others.slice(0, 3).map(o => o[1]))));
+      if (mode === "reverse") return Object.assign(base, { kind: "mcq", q: "Comment dit-on : « " + ph[1] + " » ?" }, mcqOptions([ph[0]].concat(others.slice(0, 3).map(o => o[0]))));
+      return Object.assign(base, { kind: "mcq", q: "« " + ph[0] + " » signifie :" }, mcqOptions([ph[1]].concat(others.slice(0, 3).map(o => o[1]))));
+    },
     fromRef(ref) {
       const p = ref.split(":");
       try {
+        if (p[0] === "V" && p[3] === "c") return api.fromCardContext(p[1] + ":" + p[2]);
+        if (p[0] === "F") return api.fromPhrase(p[1], +p[2], p[3]);
         if (p[0] === "L") { const l = CA.store.lessonById(p[1]); return l ? api.fromLesson(l, +p[2]) : null; }
         if (p[0] === "R") return api.fromReading(+p[1], +p[2]);
         if (p[0] === "P") return api.fromPlacement(p[1], p[2], +p[3], +(p[4] || 0));

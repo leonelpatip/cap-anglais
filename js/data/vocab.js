@@ -177,7 +177,7 @@ CA.DECKS = [
       ["to borrow", "emprunter", "Can I borrow your pen?", "🖊️"],
       ["to lend", "prêter", "Can you lend me some money?", "🤲"],
       ["to be broke", "être fauché", "I can't come, I'm broke.", "🪙"],
-      ["to charge (a phone)", "recharger", "I need to charge my phone.", "🔋"],
+      ["to charge", "recharger (une batterie)", "I need to charge my phone.", "🔋"],
       ["to iron", "repasser", "I hate ironing shirts.", "👔"],
       ["to take out the rubbish", "sortir les poubelles", "Can you take out the rubbish?", "🗑️"]
     ]

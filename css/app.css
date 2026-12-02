@@ -1126,3 +1126,15 @@ b, strong { font-weight: 800; }
 .req-row.ok .req-ic { background: var(--good-soft); color: var(--good); }
 .btn[disabled] { opacity: .55; cursor: not-allowed; transform: none !important; }
 .results .sub small { display: inline-block; margin-top: 6px; color: var(--muted); font-weight: 700; }
+
+/* ---------- v7 : vocabulaire étendu et phrases utiles ---------- */
+.phrases-banner { display: flex; align-items: center; gap: 14px; margin: 16px 0 6px; border: 2px solid var(--primary-soft); background: linear-gradient(135deg, var(--primary-soft), var(--surface)); }
+.phrases-banner h3 { margin: 2px 0 4px; }
+.pb-emoji { font-size: 2.4rem; line-height: 1; }
+.deck-help { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 10px; }
+.deck-help .ic { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--primary); }
+.deck-filter { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
+.deck-filter .chip { flex: none; border: 2px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 800; cursor: pointer; }
+.deck-filter .chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.phrase-set { color: var(--text); text-decoration: none; }
+.phrase-set p.muted { font-style: italic; }
