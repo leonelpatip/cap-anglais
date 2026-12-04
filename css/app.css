@@ -1138,3 +1138,8 @@ b, strong { font-weight: 800; }
 .deck-filter .chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .phrase-set { color: var(--text); text-decoration: none; }
 .phrase-set p.muted { font-style: italic; }
+
+/* ---------- v8 : guide d'installation manuel ---------- */
+.install-help { align-items: flex-start; }
+.install-steps { margin: 8px 0 6px 18px; padding: 0; line-height: 1.55; }
+.install-steps li { margin: 4px 0; }

@@ -1,6 +1,6 @@
 /* Service worker : met l'application en cache pour un fonctionnement hors ligne.
    Pensez à incrémenter VERSION à chaque mise en ligne d'une nouvelle version. */
-const VERSION = "cap-anglais-v7";
+const VERSION = "cap-anglais-v8";
 const FILES = [
   "./",
   "./index.html",

@@ -894,6 +894,20 @@ window.CA = window.CA || {};
     }));
   };
 
+  /* Guide d'installation manuel quand le navigateur ne propose pas le bouton (iPhone, Firefox, Samsung Internet…). */
+  function installHelp() {
+    const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (standalone) return "";
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const steps = ios
+      ? ["Ouvrez ce site dans <b>Safari</b> (pas dans WhatsApp ni Facebook).", "Touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).", "Choisissez <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>."]
+      : ["Ouvrez ce site dans <b>Chrome</b> (pas dans WhatsApp, Facebook ni Opera Mini).", "Touchez le menu <b>⋮</b> en haut à droite.", "Choisissez <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>."];
+    return '<div class="card install-card install-help"><span class="tile tone-violet">' + I("download") + "</span><div><b>Installer l'application sur votre " + (ios ? "iPhone" : "téléphone") + "</b>" +
+      '<ol class="install-steps">' + steps.map(s => "<li>" + s + "</li>").join("") + "</ol>" +
+      '<p class="muted small">L\'adresse doit commencer par <b>https://</b>.</p></div></div>';
+  }
+
   /* ================= Phrases utiles ================= */
   function phrasesStats() {
     const n = CA.PHRASEBOOK.reduce((s, p) => s + p.phrases.length, 0);
@@ -1450,7 +1464,7 @@ window.CA = window.CA || {};
       '<div class="row gap wrap"><button class="btn ghost" data-export>' + I("download") + ' Exporter</button>' +
       '<label class="btn ghost">' + I("upload") + ' Importer<input type="file" accept="application/json" data-import hidden></label>' +
       '<a class="btn ghost" href="#/test-intro">' + I("refresh") + " Repasser le test</a></div></div>" +
-      (CA.installPrompt ? '<div class="card install-card"><span class="tile tone-violet">' + I("download") + "</span><div><b>Installer l'application</b><p class=\"muted\">Ajoutez-la à votre écran d'accueil.</p></div><button class=\"btn primary\" data-install>Installer</button></div>" : "") +
+      (CA.installPrompt ? '<div class="card install-card"><span class="tile tone-violet">' + I("download") + "</span><div><b>Installer l'application</b><p class=\"muted\">Ajoutez-la à votre écran d'accueil.</p></div><button class=\"btn primary\" data-install>Installer</button></div>" : installHelp()) +
       '<div class="card danger-zone"><h3>Zone sensible</h3><div class="row gap wrap">' +
       '<button class="btn ghost" data-reset>' + I("refresh") + " Réinitialiser ma progression</button>" +
       '<button class="btn danger" data-delete>' + I("trash") + " Supprimer mon compte</button></div></div>" +
